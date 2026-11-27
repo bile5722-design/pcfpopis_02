@@ -133,7 +133,7 @@ h1{font-size:20px;margin:6px 0 2px}
 details.more summary{cursor:pointer;font-weight:600;font-size:14px;color:var(--muted)}
 .wrap{padding-bottom:92px}
 .tabs{position:fixed;left:0;right:0;bottom:0;top:auto;gap:0;padding:0 0 env(safe-area-inset-bottom,0px);background:var(--card);border-top:1px solid var(--border);z-index:10}
-.tab{border:0;border-top:3px solid transparent;border-radius:0;background:transparent;color:var(--muted);height:56px;padding:0 2px;font-weight:500}
+.tab{font-size:12px;border:0;border-top:3px solid transparent;border-radius:0;background:transparent;color:var(--muted);height:56px;padding:0 2px;font-weight:500}
 .tab[aria-selected="true"]{background:transparent;color:#2d6a21;border-top-color:#469836;font-weight:700}
 :root[data-theme="dark"] .tab[aria-selected="true"]{color:var(--accent)}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .tab[aria-selected="true"]{color:var(--accent)}}
@@ -193,6 +193,7 @@ details.more summary{cursor:pointer;font-weight:600;font-size:14px;color:var(--m
   <div class="tabs" role="tablist">
     <button class="tab" role="tab" data-tab="scan" aria-selected="true">Скенирање</button>
     <button class="tab" role="tab" data-tab="pallets" aria-selected="false">Палети</button>
+    <button class="tab" role="tab" data-tab="manual" aria-selected="false">Рачно</button>
     <button class="tab" role="tab" data-tab="data" aria-selected="false">Податоци</button>
     <button class="tab" role="tab" data-tab="export" aria-selected="false">Извоз</button>
     <button class="tab" role="tab" data-tab="compare" aria-selected="false">Споредба</button>
@@ -242,7 +243,7 @@ details.more summary{cursor:pointer;font-weight:600;font-size:14px;color:var(--m
       </div>
       <div style="margin-top:12px">
         <label for="inManual">Рачно внесување / читач / залепување</label>
-        <textarea id="inManual" placeholder="Број на палета (пр. A-03-P017) или залепен код на парче" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+        <textarea id="inManual" placeholder="Број на палета (пр. A-03-P017), QR на палета од пакувањето или залепен код на парче" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
         <div class="row" style="margin-top:8px">
           <button class="btn primary" id="btnAdd">Додај</button>
         </div>
@@ -255,6 +256,25 @@ details.more summary{cursor:pointer;font-weight:600;font-size:14px;color:var(--m
   <section id="tab-pallets" class="hidden">
     <div class="card"><input type="search" id="inFilter" placeholder="Барај палета, ERI бр., модел…"></div>
     <div id="palletList"></div>
+  </section>
+
+  <!-- MANUAL ENTRY -->
+  <section id="tab-manual" class="hidden">
+    <div class="card">
+      <b>Рачен внес на парчиња</b>
+      <div class="hint">Само за парчиња чии кодови не може да се скенираат (на пр. палета што е започната, но не е затворена). Овие парчиња <b>не се скенирани</b> и во извозот се означени како „РАЧЕН ВНЕС“. Нема сериски броеви – се внесува вкупен број парови.</div>
+      <div style="margin-top:8px"><label for="mUnit">Модел:</label><input type="text" id="mUnit" placeholder="пр. PCF-2.9-62-1000" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>
+      <div style="margin-top:8px"><label for="mEri">ЕРИ бр.:</label><input type="text" id="mEri" placeholder="пр. 26/5545 или 26/2222-12/12" autocomplete="off" spellcheck="false"></div>
+      <div style="margin-top:8px"><label for="mQty">Вкупно пар:</label><input type="text" id="mQty" inputmode="numeric" pattern="[0-9]*" placeholder="пр. 6" autocomplete="off"></div>
+      <div style="margin-top:8px"><label for="mReason">Причина:</label><input type="text" id="mReason" placeholder="пр. палетата не е затворена, нема пристап до кодовите" autocomplete="off"></div>
+      <div style="margin-top:8px"><label for="mPallet">Палета / локација (ако е позната, незадолжително):</label><input type="text" id="mPallet" placeholder="пр. K1101-1416 или опис на местото" autocomplete="off"></div>
+      <div class="row" style="margin-top:10px"><button class="btn primary grow" id="btnMAdd">Додај рачен внес</button></div>
+    </div>
+    <div id="mmsg" class="msg info" hidden></div>
+    <div class="card">
+      <label>Рачно внесено (<span id="mCount">0</span> записи, <span id="mTotal">0</span> пар)</label>
+      <ul class="list" id="mList"></ul>
+    </div>
   </section>
 
   <!-- DATA -->
@@ -271,9 +291,10 @@ details.more summary{cursor:pointer;font-weight:600;font-size:14px;color:var(--m
         <div><b id="stPallets">0</b><span>палети</span></div>
         <div><b id="stUnits">0</b><span>различни модели</span></div>
       </div>
+      <div class="hint" id="stManualNote" style="margin:8px 0 0"></div>
     </div>
     <div class="card">
-      <button class="btn primary" style="width:100%" id="btnXlsx">Преземи Excel (.xlsx) – 4 листа</button>
+      <button class="btn primary" style="width:100%" id="btnXlsx">Преземи Excel (.xlsx) – 4 листа (+ „Рачен внес“ ако има)</button>
       <div class="hint">Лист „Парчиња“ = еден ред за секое скенирано парче. Лист „Палети“ = збир по палета. Лист „По модел“ = истите парчиња подредени по модел, со вкупно по модел. Лист „Збир по модел“ = збир по модел и ОС (ОС = целиот ERI број, на пр. 26/4356-2/3). Препорачано: Excel ги чува вредностите како 40/26 како текст.</div>
     </div>
     <div class="card">
@@ -284,6 +305,9 @@ details.more summary{cursor:pointer;font-weight:600;font-size:14px;color:var(--m
       <div class="row" style="margin-top:8px">
         <button class="btn grow" id="btnCsvP">CSV – парчиња</button>
         <button class="btn grow" id="btnCsvS">CSV – палети</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn grow" id="btnCsvM">CSV – рачен внес</button>
       </div>
       <div class="hint">Внимание: Excel може да претвори вредности како „40/26“ во датум кога отвора CSV. Подобро користи .xlsx.</div>
     </div>
@@ -337,7 +361,7 @@ details.more summary{cursor:pointer;font-weight:600;font-size:14px;color:var(--m
   <div style="font-size:20px;font-weight:800;margin-bottom:6px">Како се користи</div>
   <ol class="steps">
       <li>Внеси го своето име и презиме, па притисни „Започни скенирање“.</li>
-      <li>Скенирај го QR кодот на палетата.</li>
+      <li>Скенирај го QR кодот на палетата. Ако палетата има испечатен QR од пакувањето (име и листа на парчиња), скенирај само него – сите парчиња се внесуваат одеднаш и не треба да ги скенираш едно по едно.</li>
       <li>Скенирај ги QR кодовите на сите изменувачи што се наоѓаат на таа палета.</li>
       <li>За секоја следна палета постапи исто: прво скенирај ја палетата, а потоа изменувачите на неа.</li>
       <li>Кога ќе завршиш, притисни „Стоп на скенирање“.</li>
@@ -10485,10 +10509,11 @@ var LS = 'invscan_v1';
 var storageOK = true;
 function today(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function nowStr(){ var d=new Date(); return today()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+':'+String(d.getSeconds()).padStart(2,'0'); }
-var S = { by: '', pallet: null, items: [], closedN: 0 };
+var S = { by: '', pallet: null, items: [], closedN: 0, manual: [] };
 try { var raw = localStorage.getItem(LS); if(raw){ var o=JSON.parse(raw); if(o && Array.isArray(o.items)) S = Object.assign(S, o); } } catch(e){ storageOK=false; }
 function save(){ try{ localStorage.setItem(LS, JSON.stringify(S)); }catch(e){ storageOK=false; renderFoot(); } }
 
+if(!Array.isArray(S.manual)) S.manual = [];
 S.items.forEach(function(it){ delete it.customer; delete it.po; });
 S.items.forEach(function(it){ delete it.date; delete it.custCode; delete it.week; });
 var pending = null;           // duplicate-on-other-pallet waiting for decision
@@ -10559,6 +10584,7 @@ function handleScan(rawText){
   pending = null;
 
   if(text.indexOf('\t')>=0){ addPiece(text); }
+  else if(isPalletQR(text)){ addPalletQR(text); }
   else { openPallet(text); }
   renderAll();
 }
@@ -10575,6 +10601,76 @@ function openPallet(text){
   var d = (n>0 ? 'Веќе има '+n+' скенирани парчиња – додаваш на неа.' : 'Сега скенирај ги сите изменувачи на оваа палета.');
   if(prev && prev!==id) d += ' (Претходна палета '+prev+': '+piecesOn(prev).length+' парчиња.)';
   setMsg('ok','Палета '+id, d);
+}
+
+/* ---------- summary QR of a packed pallet ----------
+   format: NAME;COUNT;MODEL|OC|serial,serial,...;MODEL|OC|serial,...   ("-" = no model; %XX escapes for % ; | ,)
+   Scanning it does exactly what scanning the pallet number and then every piece would do. */
+var PALLET_QR_RE = /^[A-Za-z0-9][A-Za-z0-9._\/-]{1,39};\d+;/;
+function isPalletQR(t){ return PALLET_QR_RE.test(t); }
+function pdec(s){ try{ return decodeURIComponent(s); }catch(e){ return s; } }
+function parsePalletQR(text){
+  var parts = text.split(';');
+  if(parts.length<3) return null;
+  var name = pdec(parts[0]).trim().toUpperCase(), count = parseInt(parts[1],10), items = [];
+  for(var g=2; g<parts.length; g++){
+    var f = parts[g].split('|');
+    if(f.length!==3) return null;
+    var unit = pdec(f[0]).trim(), eri = pdec(f[1]).trim();
+    if(unit==='-') unit = '';
+    var serials = f[2].split(',');
+    for(var s=0; s<serials.length; s++){
+      var sr = pdec(serials[s]).trim();
+      if(!sr || !eri) return null;
+      items.push({unit:unit, eri:eri, serial:sr});
+    }
+  }
+  if(!name || !items.length || items.length!==count) return null;
+  return {name:name, items:items};
+}
+function addPalletQR(text){
+  var P = parsePalletQR(text);
+  if(!P){
+    setMsg('err','Нечитлив QR на палета','Бројот на парчиња не се совпаѓа со листата во кодот, или кодот е оштетен. Скенирај повторно или скенирај ги парчињата едно по едно.');
+    return;
+  }
+  if(!/^[A-Z0-9][A-Z0-9._\/-]{1,39}$/.test(P.name)){
+    setMsg('err','Непознат број на палета','„'+P.name.slice(0,40)+'“ од QR кодот не е валиден број на палета.');
+    return;
+  }
+  if(!S.by.trim()){
+    setMsg('err','Прво внеси име','Впиши го твоето име во полето „Попишува“ пред да скенираш.');
+    return;
+  }
+  var prev = S.pallet;
+  S.pallet = P.name;                       // same as scanning the pallet number
+  var added = 0, already = 0, conflicts = [];
+  P.items.forEach(function(it){            // same as scanning every piece, in the order stored in the QR
+    var item = { pallet:P.name, unit:it.unit, serial:it.serial, eri:it.eri, ts:nowStr(), by:S.by, movedFrom:'' };
+    var k = keyOf(item), ex = null;
+    for(var i=0;i<S.items.length;i++){ if(keyOf(S.items[i])===k){ ex=S.items[i]; break; } }
+    if(ex){
+      if(ex.pallet===P.name) already++;
+      else conflicts.push({item:item, ex:ex});
+      return;
+    }
+    S.items.push(item); added++;
+  });
+  save();
+  var tail = (prev && prev!==P.name) ? ' (Претходна палета '+prev+': '+piecesOn(prev).length+' парчиња.)' : '';
+  if(conflicts.length){
+    pending = { text:text, bulk:conflicts, pallet:P.name };
+    var list = conflicts.slice(0,4).map(function(c){ return c.item.eri+' / сериски '+c.item.serial+' (на палета '+c.ex.pallet+')'; }).join('; ')+(conflicts.length>4?' …':'');
+    setMsg('err','ДУПЛИКАТ – '+conflicts.length+' парч. се веќе на друга палета',
+      list+'. Не се додадени. '+(added? 'Другите '+added+' парчиња се додадени на '+P.name+'.' : 'Ништо друго не е додадено.')+tail,
+      [ {label:'Премести ги на '+P.name, primary:true, fn:doMove}, {label:'Остави ги каде што се', fn:function(){ pending=null; setMsg('info','Без промена','Дупликатите остануваат на претходните палети.'); }} ]);
+    return;
+  }
+  if(!added){
+    setMsg('warn','Палетата е веќе скенирана', P.name+': сите '+already+' парчиња се веќе на неа. Ништо не е додадено.');
+    return;
+  }
+  setMsg('ok','Палета '+P.name+' – '+added+' парчиња', 'Додадени одеднаш од QR кодот на палетата.'+(already? ' ('+already+' беа веќе скенирани на неа.)' : '')+tail);
 }
 
 function addPiece(text){
@@ -10619,6 +10715,14 @@ function addPiece(text){
 
 function doMove(){
   if(!pending) return;
+  if(pending.bulk){
+    var P = pending.pallet, n = pending.bulk.length;
+    pending.bulk.forEach(function(c){ var from=c.ex.pallet; c.ex.pallet=P; c.ex.movedFrom=from; c.ex.ts=nowStr(); c.ex.by=S.by; });
+    pending = null; save();
+    setMsg('info','Преместено', n+' парчиња се преместени на '+P+'.');
+    renderAll();
+    return;
+  }
   var ex = pending.ex, from = ex.pallet;
   ex.pallet = S.pallet; ex.movedFrom = from; ex.ts = nowStr(); ex.by = S.by;
   pending = null; save();
@@ -10706,6 +10810,50 @@ function renderPallets(){
   if(!shown) box.appendChild(el('div','card muted', S.items.length ? 'Нема совпаѓање.' : 'Сè уште нема палети.'));
 }
 
+/* ---------- manual entry (pieces whose codes cannot be scanned) ---------- */
+function manualTotal(){ return S.manual.reduce(function(a,m){ return a+(m.qty||0); },0); }
+function hasData(){ return S.items.length>0 || S.manual.length>0; }
+function manualMsg(type, title, detail){
+  var m = $('mmsg'); m.hidden = false; m.className = 'msg '+type; m.textContent='';
+  m.appendChild(el('b',null,title)); if(detail) m.appendChild(document.createTextNode(detail));
+  beep(type==='ok' ? 'ok' : 'err');
+  if(type==='ok') flash(title); else showAlert('err', title, detail||'');
+}
+function renderManual(){
+  var ul = $('mList'); ul.textContent='';
+  $('mCount').textContent = S.manual.length; $('mTotal').textContent = manualTotal();
+  if(!S.manual.length){ ul.appendChild(el('li','muted','Нема рачно внесени парчиња.')); return; }
+  S.manual.slice().reverse().forEach(function(m){
+    var li = el('li'), t = el('div');
+    t.appendChild(el('div','mono', m.unit+'  ·  ЕРИ '+m.eri+'  ·  '+m.qty+' пар'));
+    t.appendChild(el('div','muted', 'Причина: '+m.reason+(m.pallet?' · палета/локација: '+m.pallet:'')+' · '+m.ts+' · '+m.by));
+    var x = el('button','btn small danger','✕'); x.setAttribute('aria-label','Отстрани рачен внес');
+    x.onclick = function(){ askSure('Дали сте сигурни? Ќе се отстрани рачниот внес: '+m.unit+', ЕРИ '+m.eri+', '+m.qty+' пар.', function(){
+      var idx = S.manual.indexOf(m); if(idx>=0){ S.manual.splice(idx,1); save(); renderAll(); }
+    }); };
+    li.appendChild(t); li.appendChild(x); ul.appendChild(li);
+  });
+}
+$('btnMAdd').onclick = function(){
+  var unit = $('mUnit').value.trim().toUpperCase(), eri = $('mEri').value.trim(),
+      qtxt = $('mQty').value.trim(), reason = $('mReason').value.trim(), pallet = $('mPallet').value.trim().toUpperCase();
+  if(!S.by.trim()) return manualMsg('err','Прво внеси име','Впиши го твоето име во полето „Попишува“ (табот Скенирање).');
+  if(!unit) return manualMsg('err','Недостасува модел','Впиши го моделот.');
+  if(!eri) return manualMsg('err','Недостасува ЕРИ бр.','Впиши го ЕРИ бројот.');
+  if(!/^\d+$/.test(qtxt) || parseInt(qtxt,10)<1) return manualMsg('err','Невалиден број на пар','„Вкупно пар“ мора да е цел број поголем од 0.');
+  if(!reason) return manualMsg('err','Недостасува причина','Впиши зошто парчињата се внесуваат рачно.');
+  var qty = parseInt(qtxt,10);
+  S.manual.push({unit:unit, eri:eri, qty:qty, reason:reason, pallet:pallet, ts:nowStr(), by:S.by});
+  save();
+  ['mUnit','mEri','mQty','mReason','mPallet'].forEach(function(id){ $(id).value=''; });
+  renderAll();
+  manualMsg('ok','Рачен внес додаден', unit+' · ЕРИ '+eri+' · '+qty+' пар');
+};
+
+var MCOLS = ['Начин на внес','Палета / локација','Модел','ERI бр.','Вкупно пар','Причина','Внесено на','Попишал'];
+var MLABEL = 'РАЧЕН ВНЕС (не е скенирано)';
+function manualRow(m){ return [MLABEL, m.pallet||'', m.unit, m.eri, m.qty, m.reason, m.ts, m.by]; }
+
 var COLS = ['Палета','Модел','Сериски бр.','ERI бр.','Скенирано на','Попишал','Преместено од'];
 function rowOf(i){ return [i.pallet,i.unit,i.serial,i.eri,i.ts,i.by,i.movedFrom]; }
 function summaryRows(src){
@@ -10732,6 +10880,7 @@ function renderExport(){
   $('stPieces').textContent = S.items.length;
   $('stPallets').textContent = palletGroups().length;
   $('stUnits').textContent = new Set(S.items.map(function(i){return i.unit;})).size;
+  $('stManualNote').textContent = S.manual.length ? 'Рачен внес (не е скенирано): '+S.manual.length+' записи, '+manualTotal()+' пар – во Excel е на посебен лист „Рачен внес“.' : '';
 }
 var STORE_LIMIT = 5000000; // approx. characters a browser allows per site (assumption, measured in Chrome)
 function storeUsedPct(){
@@ -10750,11 +10899,11 @@ function renderFoot(){
   renderStoreWarn();
   $('foot').textContent = storageOK ? 'Податоците се чуваат на овој телефон (во прелистувачот). Извезувај редовно.' : '⚠ Овој прелистувач не ги зачувува податоците. Извези пред да ја затвориш страницата.';
 }
-function renderAll(){ renderScan(); renderPallets(); renderData(); renderExport(); renderFoot(); }
+function renderAll(){ renderScan(); renderPallets(); renderManual(); renderData(); renderExport(); renderFoot(); }
 
 /* ---------- tabs ---------- */
 function showTab(name){
-  ['scan','pallets','data','export','compare'].forEach(function(t){
+  ['scan','pallets','manual','data','export','compare'].forEach(function(t){
     $('tab-'+t).classList.toggle('hidden', t!==name);
   });
   document.querySelectorAll('.tab').forEach(function(b){ b.setAttribute('aria-selected', b.dataset.tab===name ? 'true':'false'); });
@@ -10784,7 +10933,7 @@ $('btnClose').onclick = function(){
   S.pallet=null; pending=null; save(); renderAll();
   S.closedN = (S.closedN||0) + 1; save();
   var msg = n+' парчиња. Скенирај ја следната палета.';
-  if(S.items.length && S.closedN % 10 === 0){
+  if(hasData() && S.closedN % 10 === 0){
     if(window.XLSX){
       var d = new Date(), hm = ('0'+d.getHours()).slice(-2)+('0'+d.getMinutes()).slice(-2);
       try{ saveFile(fname(hm+'_po_'+S.closedN+'_paleti','xlsx'), xlsxBlob(S.items)); msg += ' Затворени се '+S.closedN+' палети: Excel е автоматски зачуван во Downloads (сите досегашни парчиња).'; }
@@ -10987,19 +11136,40 @@ function xlsxBlob(items){
   tot2.push(['СИТЕ ПАРЧИЊА','',items.length,'']);
   var w4 = XLSX.utils.aoa_to_sheet(tot2);
   w4['!cols'] = [24,14,16,16].map(function(w){return {wch:w};});
+  if(S.manual.length){   // block with manual quantities at the bottom of the totals sheet, clearly separated
+    tot2.push([]);
+    tot2.push(['РАЧЕН ВНЕС (не е скенирано)','','','']);
+    S.manual.forEach(function(m){ tot2.push([m.unit, m.eri, m.qty, '']); });
+    tot2.push(['ВКУПНО РАЧЕН ВНЕС (пар)','',manualTotal(),'']);
+    tot2.push(['СКЕНИРАНО + РАЧЕН ВНЕС (парчиња/пар)','',items.length+manualTotal(),'']);
+    w4 = XLSX.utils.aoa_to_sheet(tot2);
+    w4['!cols'] = [34,14,16,16].map(function(w){return {wch:w};});
+  }
   XLSX.utils.book_append_sheet(wb, w3, 'По модел');
   XLSX.utils.book_append_sheet(wb, w4, 'Збир по модел');
+  if(S.manual.length){
+    var rows5 = [MCOLS].concat(S.manual.map(manualRow));
+    rows5.push([]); rows5.push(['ВКУПНО РАЧЕН ВНЕС','','','',manualTotal()]);
+    rows5.push([]); rows5.push(['Напомена: овие парчиња НЕ се скенирани. Внесени се рачно, без сериски броеви, од причината наведена во колоната „Причина“.']);
+    var w5 = XLSX.utils.aoa_to_sheet(rows5);
+    w5['!cols'] = [28,20,18,18,12,44,19,14].map(function(w){return {wch:w};});
+    XLSX.utils.book_append_sheet(wb, w5, 'Рачен внес');
+  }
   var out = XLSX.write(wb, {bookType:'xlsx', type:'array'});
   return new Blob([out], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
 $('btnXlsx').onclick = function(){
-  if(!S.items.length){ $('exportNote').textContent='Сè уште нема податоци за извоз.'; return; }
+  if(!hasData()){ $('exportNote').textContent='Сè уште нема податоци за извоз.'; return; }
   if(!window.XLSX){ $('exportNote').textContent='Excel библиотеката не се вчита. Користи CSV или копирање.'; return; }
   saveFile(fname('count','xlsx'), xlsxBlob(S.items));
 };
 $('btnCsvP').onclick = function(){
   if(!S.items.length){ $('exportNote').textContent='Сè уште нема податоци за извоз.'; return; }
   saveFile(fname('pieces','csv'), toCsv(COLS, S.items.map(rowOf)));
+};
+$('btnCsvM').onclick = function(){
+  if(!S.manual.length){ $('exportNote').textContent='Нема рачно внесени парчиња.'; return; }
+  saveFile(fname('manual','csv'), toCsv(MCOLS, S.manual.map(manualRow)));
 };
 $('btnCsvS').onclick = function(){
   if(!S.items.length){ $('exportNote').textContent='Сè уште нема податоци за извоз.'; return; }
@@ -11037,6 +11207,12 @@ function sumUnitOc(items){
 
 /* ---------- print lists ---------- */
 function esc(v){ return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function manualPrint(){
+  if(!S.manual.length) return '';
+  var h = '<h1 style="margin-top:6mm">Рачен внес (НЕ е скенирано)</h1><table class="t-pal"><thead><tr><th class="num">Бр.</th><th>Модел</th><th>ERI бр.</th><th>Причина</th><th class="num">Вкупно пар</th></tr></thead><tbody>';
+  S.manual.forEach(function(m,n){ h += '<tr><td class="num">'+(n+1)+'</td><td>'+esc(m.unit)+'</td><td>'+esc(m.eri)+'</td><td>'+esc(m.reason)+(m.pallet?' ('+esc(m.pallet)+')':'')+'</td><td class="num">'+m.qty+'</td></tr>'; });
+  return h+'<tr class="tot"><td colspan="4">ВКУПНО РАЧЕН ВНЕС</td><td class="num">'+manualTotal()+'</td></tr></tbody></table>';
+}
 function buildPrint(){
   var items = S.items.slice().sort(function(a,b){
     function c(x,y){ return String(x).localeCompare(String(y),'en',{numeric:true}); }
@@ -11073,7 +11249,7 @@ function buildPrint(){
     var palTxt = M.order.slice().sort(nat).map(function(pl){ return '<span style="white-space:nowrap">'+esc(pl)+' ('+M.pals[pl]+')</span>'; }).join(', ');
     h += '<tr><td>'+esc(M.unit)+'</td><td><b>ОС:</b> '+ocTxt+'<br><b>Палета:</b> '+palTxt+'</td><td class="num">'+M.n+'</td></tr>';
   });
-  h += '<tr class="tot"><td colspan="2">СИТЕ ПАРЧИЊА</td><td class="num">'+items.length+'</td></tr></tbody></table>'+sig;
+  h += '<tr class="tot"><td colspan="2">СИТЕ ПАРЧИЊА</td><td class="num">'+items.length+'</td></tr></tbody></table>'+manualPrint()+sig;
   h += '<div class="pb"></div>'+head('Листа по палета (редослед на скенирање)');
   h += '<table class="t-pal"><thead><tr><th class="num">Бр.</th><th>Модел</th><th>ERI бр.</th><th>Сериски бр.</th><th>Време</th></tr></thead><tbody>';
   palletGroups().forEach(function(g){
@@ -11086,7 +11262,7 @@ function buildPrint(){
   $('printArea').innerHTML = '<table class="lh-t"><thead><tr><td>'+LHEAD+'</td></tr></thead><tfoot><tr><td>'+LFOOT+'</td></tr></tfoot><tbody><tr><td>'+h+'</td></tr></tbody></table>';
 }
 $('btnPrint').onclick = function(){
-  if(!S.items.length){ $('exportNote').textContent='Сè уште нема податоци за печатење.'; return; }
+  if(!hasData()){ $('exportNote').textContent='Сè уште нема податоци за печатење.'; return; }
   buildPrint();
   setTimeout(function(){ window.print(); }, 100);
 };
@@ -11235,8 +11411,8 @@ function askSure(text, fn){
   $('modal').classList.add('on');
 }
 $('btnClear').onclick = function(){
-  askSure('Дали сте сигурни? Ќе се избришат сите '+S.items.length+' скенирани парчиња и ќе започне нов попис. Прво извези ги податоците ако ти требаат.', function(){
-    S.items=[]; S.pallet=null; S.closedN=0; pending=null; openSet={}; save();
+  askSure('Дали сте сигурни? Ќе се избришат сите '+S.items.length+' скенирани парчиња'+(S.manual.length?' (+ '+S.manual.length+' рачни внесови)':'')+' и ќе започне нов попис. Прво извези ги податоците ако ти требаат.', function(){
+    S.items=[]; S.manual=[]; S.pallet=null; S.closedN=0; pending=null; openSet={}; save();
     renderAll(); showTab('scan'); setMsg('info','Започнат е нов попис','Скенирај палета за да почнеш.');
   });
 };
