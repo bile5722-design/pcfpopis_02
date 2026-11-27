@@ -90,6 +90,12 @@ th{background:var(--bg);position:sticky;top:0;color:var(--muted);font-weight:600
 .modal.on{display:flex}
 .modal .box{background:var(--card);border-radius:16px;padding:18px;max-width:380px;width:100%}
 .hidden{display:none!important}
+.seg{display:flex;gap:6px;margin:8px 0 2px}
+.segbtn{flex:1;padding:10px 6px;font-size:14px;font-weight:700;border:2px solid var(--border);background:var(--card);color:var(--text);border-radius:12px}
+.segbtn[aria-pressed="true"]{background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
+.rstate{border-radius:12px;padding:14px;font-weight:800;font-size:17px;text-align:center;border:2px solid transparent}
+.rstate.ready{background:var(--ok-bg);color:var(--ok);border-color:var(--ok)}
+.rstate.paused{background:var(--warn-bg);color:var(--warn);border-color:var(--warn)}
 .alert{position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top,0px) + 10px);z-index:30;border-radius:16px;padding:16px;border:3px solid;display:none;box-shadow:0 10px 40px rgba(0,0,0,.45)}
 .alert.on{display:block}
 .alert b{display:block;font-size:22px;margin-bottom:6px}
@@ -205,6 +211,11 @@ details.more summary{cursor:pointer;font-weight:600;font-size:14px;color:var(--m
   <section id="tab-scan">
     <div class="who"><label for="inBy">Попишува:</label><input type="text" id="inBy" placeholder="Име и презиме" autocomplete="off"></div>
 
+    <div class="seg" role="group" aria-label="Начин на скенирање">
+      <button class="segbtn" id="modeCam" aria-pressed="true">Камера</button>
+      <button class="segbtn" id="modeReader" aria-pressed="false">Читач (скенер)</button>
+    </div>
+
     <div class="card palcard">
       <div class="pallet">
         <div>
@@ -218,7 +229,12 @@ details.more summary{cursor:pointer;font-weight:600;font-size:14px;color:var(--m
     <div class="cam" id="cam"><video id="video" playsinline muted></video><div class="ph">Притисни „Започни скенирање“ и насочи ја камерата кон QR кодот</div><div class="frame"></div><div class="flash" id="flash"></div></div>
 
     <button class="btn primary big" id="btnCam">Започни скенирање</button>
-    <div class="hint" style="margin:0 2px">Камерата останува вклучена – само насочи ја кон секој QR код. Држи го телефонот на 15–25 см.</div>
+    <div class="card hidden" id="readerCard">
+      <div class="rstate paused" id="readerState">Читач</div>
+      <div class="hint" style="margin:8px 0 0">Скенирај директно со читачот – без да допираш поле или копче. Читачот треба да праќа Enter по секој код (стандардна поставка). Не пишувај во полето за име додека скенираш.</div>
+      <div class="muted" id="readerLast" style="margin-top:6px;font-size:13px"></div>
+    </div>
+    <div class="hint" id="camHint" style="margin:0 2px">Камерата останува вклучена – само насочи ја кон секој QR код. Држи го телефонот на 15–25 см.</div>
 
     <div id="msg" class="msg info" role="status" aria-live="polite">
       <b>Подготвено</b>Започни со скенирање на бројот на палетата.
@@ -360,7 +376,7 @@ details.more summary{cursor:pointer;font-weight:600;font-size:14px;color:var(--m
 <div class="modal" id="help"><div class="box">
   <div style="font-size:20px;font-weight:800;margin-bottom:6px">Како се користи</div>
   <ol class="steps">
-      <li>Внеси го своето име и презиме, па притисни „Започни скенирање“.</li>
+      <li>Внеси го своето име и презиме. Избери „Камера“ (па притисни „Започни скенирање“) или „Читач (скенер)“ – тогаш само скенирај со читачот.</li>
       <li>Скенирај го QR кодот на палетата. Ако палетата има испечатен QR од пакувањето (име и листа на парчиња), скенирај само него – сите парчиња се внесуваат одеднаш и не треба да ги скенираш едно по едно.</li>
       <li>Скенирај ги QR кодовите на сите изменувачи што се наоѓаат на таа палета.</li>
       <li>За секоја следна палета постапи исто: прво скенирај ја палетата, а потоа изменувачите на неа.</li>
@@ -10509,7 +10525,7 @@ var LS = 'invscan_v1';
 var storageOK = true;
 function today(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function nowStr(){ var d=new Date(); return today()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+':'+String(d.getSeconds()).padStart(2,'0'); }
-var S = { by: '', pallet: null, items: [], closedN: 0, manual: [] };
+var S = { by: '', pallet: null, items: [], closedN: 0, manual: [], mode: 'cam' };
 try { var raw = localStorage.getItem(LS); if(raw){ var o=JSON.parse(raw); if(o && Array.isArray(o.items)) S = Object.assign(S, o); } } catch(e){ storageOK=false; }
 function save(){ try{ localStorage.setItem(LS, JSON.stringify(S)); }catch(e){ storageOK=false; renderFoot(); } }
 
@@ -10908,8 +10924,9 @@ function showTab(name){
   });
   document.querySelectorAll('.tab').forEach(function(b){ b.setAttribute('aria-selected', b.dataset.tab===name ? 'true':'false'); });
   if(name!=='scan') stopCam();
-  else if(S.cam && !camOn && typeof startCam==='function') startCam();
+  else if(S.cam && S.mode!=='reader' && !camOn && typeof startCam==='function') startCam();
   window.scrollTo(0,0);
+  if(typeof updateReader==='function') updateReader();
 }
 document.querySelectorAll('.tab').forEach(function(b){ b.onclick=function(){ showTab(b.dataset.tab); }; });
 
@@ -11031,6 +11048,71 @@ function stopCam(){
 }
 $('btnCam').onclick = function(){
   if(camOn){ S.cam=false; save(); stopCam(); } else { S.cam=true; save(); startCam(); }
+};
+
+/* ---------- scan mode: camera or hardware reader (keyboard-wedge scanner) ----------
+   The reader types the code like a keyboard: Tab between the 7 fields of a piece code, Enter at the end.
+   Keys are captured on the whole page, so no field has to be focused. */
+var rbuf = '', rlast = 0, codeMode = false;
+var KEYMAP = {Minus:['-','_'],Equal:['=','+'],Slash:['/','?'],Period:['.','>'],Comma:[',','<'],Semicolon:[';',':'],Quote:["'",'"'],
+  BracketLeft:['[','{'],BracketRight:[']','}'],Backslash:['\\','|'],Backquote:['`','~'],Space:[' ',' ']};
+var SHIFTDIG = {'1':'!','2':'@','3':'#','4':'$','5':'%','6':'^','7':'&','8':'*','9':'(','0':')'};
+function keyChar(e){
+  var k = e.key, c = e.code || '', m;
+  if(k && k.length===1 && k.charCodeAt(0)>127 && /^Key/.test(c)) codeMode = true;   // non-Latin keyboard layout detected
+  if(!codeMode && k && k.length===1) return k;
+  var sh = !!e.shiftKey;
+  if((m=/^Key([A-Z])$/.exec(c))){ var up = sh !== !!(e.getModifierState && e.getModifierState('CapsLock')); return up ? m[1] : m[1].toLowerCase(); }
+  if((m=/^Digit(\d)$/.exec(c))) return sh ? SHIFTDIG[m[1]] : m[1];
+  if(KEYMAP[c]) return KEYMAP[c][sh?1:0];
+  return (k && k.length===1) ? k : '';
+}
+function isTyping(el){
+  if(!el) return false; var t = el.tagName;
+  return t==='TEXTAREA' || t==='SELECT' || (t==='INPUT' && !/^(button|checkbox|radio|file|submit)$/.test(el.type));
+}
+function readerActive(){
+  return S.mode==='reader' && !$('tab-scan').classList.contains('hidden') && !$('modal').classList.contains('on') && !$('help').classList.contains('on');
+}
+function updateReader(){
+  var on = S.mode==='reader';
+  ['cam','btnCam','camHint'].forEach(function(id){ $(id).classList.toggle('hidden', on); });
+  $('readerCard').classList.toggle('hidden', !on);
+  $('modeCam').setAttribute('aria-pressed', on?'false':'true');
+  $('modeReader').setAttribute('aria-pressed', on?'true':'false');
+  if(!on) return;
+  var ready = readerActive() && !isTyping(document.activeElement);
+  var rs = $('readerState');
+  rs.className = 'rstate '+(ready?'ready':'paused');
+  rs.textContent = ready ? 'Читачот е подготвен – скенирај' : 'Читачот е паузиран – допри на празно место на екранот';
+}
+function submitReader(){
+  var t = rbuf; rbuf = '';
+  if(!t.trim()) return;
+  $('readerLast').textContent = 'Последно примено: '+t.replace(/\t/g,' ⇥ ').slice(0,60)+(t.length>60?'…':'')+' ('+t.length+' знаци)';
+  if(alertOpen){ beep('err'); return; }          // a warning is waiting for a decision (same as with the camera)
+  lastText = t; handleScan(t);
+}
+document.addEventListener('keydown', function(e){
+  if(!readerActive() || isTyping(e.target) || e.ctrlKey || e.metaKey) return;
+  var now = Date.now();
+  if(now-rlast > 1000) rbuf = '';                   // stale keystrokes are dropped
+  var ch;
+  if(e.key==='Enter'){ if(!rbuf) return; e.preventDefault(); rlast = now; submitReader(); return; }
+  if(e.key==='Tab'){ if(!rbuf) return; ch = '\t'; }
+  else { ch = keyChar(e); if(!ch || (!rbuf && ch===' ')) return; }
+  e.preventDefault();
+  var a = document.activeElement; if(a && a!==document.body && a.blur) a.blur();   // a focused button must not react to the scanner
+  rbuf += ch; rlast = now;
+}, true);
+document.addEventListener('focusin', function(){ setTimeout(updateReader,0); });
+document.addEventListener('focusout', function(){ setTimeout(updateReader,0); });
+$('inBy').addEventListener('keydown', function(e){ if(e.key==='Enter'){ e.preventDefault(); this.blur(); } });
+$('modeCam').onclick = function(){ S.mode='cam'; save(); updateReader(); if(S.cam && !camOn) startCam(); };
+$('modeReader').onclick = function(){
+  S.mode='reader'; save(); stopCam(); updateReader();
+  if(document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  updateReader();
 };
 
 /* ---------- photo decode ---------- */
@@ -11428,8 +11510,9 @@ $('btnHelp').onclick = showHelp;
 $('helpOk').onclick = function(){ $('help').classList.remove('on'); try{ localStorage.setItem('invscan_help_seen','1'); }catch(e){} };
 try{ if(!localStorage.getItem('invscan_help_seen')) showHelp(); }catch(e){ showHelp(); }
 
+updateReader();
 renderAll();
-if(S.cam) startCam();
+if(S.cam && S.mode!=='reader') startCam();
 if(S.pallet){ setMsg('info','Продолжува','Палета '+S.pallet+' е отворена со '+piecesOn(S.pallet).length+' парчиња. Продолжи со скенирање или затвори ја.'); }
 })();
 </script>
