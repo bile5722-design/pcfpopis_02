@@ -11213,7 +11213,6 @@ function xlsxBlob(items){
   var tot2 = [['Модел','ОС','Вкупно парчиња','Број на палети']];
   sumUnitOc(items).forEach(function(U){
     U.ocOrder.forEach(function(o){ var O=U.ocs[o]; tot2.push([U.unit,o,O.n,Object.keys(O.pals).length]); });
-    tot2.push(['ВКУПНО '+U.unit,'',U.n,Object.keys(U.pals).length]);
   });
   tot2.push(['СИТЕ ПАРЧИЊА','',items.length,'']);
   var w4 = XLSX.utils.aoa_to_sheet(tot2);
