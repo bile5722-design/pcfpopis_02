@@ -169,6 +169,7 @@ details.more summary{cursor:pointer;font-weight:600;font-size:14px;color:var(--m
   #printArea .tot td{font-weight:700;background:#ddd;font-size:13px}
   #printArea .num{text-align:right}
   #printArea .pb{page-break-before:always}
+  #printArea table.grand{margin-top:4mm;font-size:13px} #printArea table.grand td.num{width:24mm}
   #printArea .sig{display:flex;gap:30px;margin-top:26px;page-break-inside:avoid}
   #printArea .sig div{flex:1}
   #printArea .line{border-bottom:1px solid #000;height:34px;margin-bottom:3px}
@@ -11302,7 +11303,7 @@ function buildPrint(){
   var by = (S.by||'').trim();
   var d = today();
   var head = function(title){
-    return '<div class="doc-title">Попис на неспакуван производ</div><h1>'+esc(title)+'</h1><div class="meta">Датум на печатење: <b>'+esc(d)+'</b> &nbsp;|&nbsp; Попишал: <b>'+esc(by||'________________')+'</b> &nbsp;|&nbsp; Парчиња: <b>'+items.length+'</b> &nbsp;|&nbsp; Палети: <b>'+palletGroups().length+'</b></div>';
+    return '<div class="doc-title">Попис на неспакуван производ</div><h1>'+esc(title)+'</h1><div class="meta">Датум на печатење: <b>'+esc(d)+'</b> &nbsp;|&nbsp; Попишал: <b>'+esc(by||'________________')+'</b> &nbsp;|&nbsp; Парчиња: <b>'+items.length+'</b>'+(S.manual.length?' + рачно <b>'+manualTotal()+'</b> = <b>'+(items.length+manualTotal())+'</b>':'')+' &nbsp;|&nbsp; Палети: <b>'+palletGroups().length+'</b></div>';
   };
   var sig = '<div class="sig">'+
     '<div><div class="line"></div>Попишал (име и потпис)<br><span class="small">'+esc(by)+'</span><br><br>Датум: ____ / ____ / ________</div>'+
@@ -11330,7 +11331,10 @@ function buildPrint(){
     var palTxt = M.order.slice().sort(nat).map(function(pl){ return '<span style="white-space:nowrap">'+esc(pl)+' ('+M.pals[pl]+')</span>'; }).join(', ');
     h += '<tr><td>'+esc(M.unit)+'</td><td><b>ОС:</b> '+ocTxt+'<br><b>Палета:</b> '+palTxt+'</td><td class="num">'+M.n+'</td></tr>';
   });
-  h += '<tr class="tot"><td colspan="2">СИТЕ ПАРЧИЊА</td><td class="num">'+items.length+'</td></tr></tbody></table>'+manualPrint()+sig;
+  var mt = manualTotal();
+  h += '<tr class="tot"><td colspan="2">'+(mt?'ВКУПНО СКЕНИРАНО':'СИТЕ ПАРЧИЊА')+'</td><td class="num">'+items.length+'</td></tr></tbody></table>'+manualPrint();
+  if(mt) h += '<table class="t-pal grand"><tbody><tr class="tot"><td>ВКУПНО ПОПИС (скенирано '+items.length+' + рачен внес '+mt+')</td><td class="num">'+(items.length+mt)+'</td></tr></tbody></table>';
+  h += sig;
   h += '<div class="pb"></div>'+head('Листа по палета (редослед на скенирање)');
   h += '<table class="t-pal"><thead><tr><th class="num">Бр.</th><th>Модел</th><th>ERI бр.</th><th>Сериски бр.</th><th>Време</th></tr></thead><tbody>';
   palletGroups().forEach(function(g){
